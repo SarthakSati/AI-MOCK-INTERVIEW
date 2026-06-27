@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Interview Prep — Smart Interview Assessment System</title>
+  <meta name="description" content="AI-powered interview preparation platform with resume parsing, skill matching, speech recognition, and personalized feedback reports." />
+  <link rel="stylesheet" href="css/global.css" />
+  <link rel="stylesheet" href="css/navbar.css" />
+  <link rel="stylesheet" href="css/pages.css" />
+  <link rel="stylesheet" href="css/interview.css" />
+  <!-- PDF.js for real PDF text extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Chart.js for analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- jsPDF for report PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Monaco Editor Loader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>
+</head>
+<body>
+<div class="bg-orbs"></div>
+
+<!-- NAVBAR -->
+<nav class="navbar" id="main-navbar">
+  <div class="nav-brand" onclick="App.navigate('landing')">
+    <div class="nav-logo">🧠</div>
+    <span class="nav-title">AI<span>Prep</span></span>
+  </div>
+  <div class="nav-links" id="navbar-links-container">
+    <button class="nav-link active" data-page="landing" onclick="App.navigate('landing')">Home</button>
+    <button class="nav-link" data-page="upload" onclick="App.navigate('upload')">Resume</button>
+    <button class="nav-link" data-page="dashboard" onclick="App.navigate('dashboard')">Dashboard</button>
+    <button class="nav-link hidden" id="nav-recruiter" data-page="recruiter" onclick="App.navigate('recruiter')">Recruiter Panel</button>
+    <button class="nav-link hidden" id="nav-admin" data-page="admin" onclick="App.navigate('admin')">Admin Panel</button>
+  </div>
+  <div class="nav-actions">
+    <!-- Theme Switcher -->
+    <button id="theme-toggle" class="btn btn-ghost btn-sm" onclick="App.toggleTheme()" style="padding:4px 8px; font-size:14px;" title="Toggle Dark/Light Mode">🌓</button>
+
+    <!-- RBAC Switcher -->
+    <div style="display:flex;align-items:center;gap:6px">
+      <span style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em">Role:</span>
+      <div class="custom-dropdown" id="rbac-dropdown">
+        <button class="dropdown-btn" id="rbac-dropdown-btn" onclick="App.toggleRbacDropdown(event)">
+          <span id="rbac-active-icon">🎓</span>
+          <span id="rbac-active-label">Candidate</span>
+          <span style="font-size: 8px; margin-left: 4px; opacity: 0.7;">▼</span>
+        </button>
+        <div class="dropdown-content" id="rbac-dropdown-content">
+          <div class="dropdown-opt" id="rbac-opt-candidate" onclick="App.switchRole('candidate')">
+            <span class="opt-icon">🎓</span>
+            <div class="opt-info">
+              <span class="opt-title">Candidate</span>
+              <span class="opt-desc">Practice mock interviews</span>
+            </div>
+          </div>
+          <div class="dropdown-opt" id="rbac-opt-recruiter" onclick="App.switchRole('recruiter')">
+            <span class="opt-icon">👥</span>
+            <div class="opt-info">
+              <span class="opt-title">Recruiter</span>
+              <span class="opt-desc">Review applicant results</span>
+            </div>
+          </div>
+          <div class="dropdown-opt" id="rbac-opt-admin" onclick="App.switchRole('admin')">
+            <span class="opt-icon">⚙️</span>
+            <div class="opt-info">
+              <span class="opt-title">Admin</span>
+              <span class="opt-desc">Configure system logs</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="App.navigate('upload')">Start Interview</button>
+    <!-- Atlas connection status indicator -->
+    <div id="atlas-status" class="tooltip-wrap" style="display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:100px;background:rgba(255,255,255,0.04);border:1px solid var(--border);font-size:12px;color:var(--text-muted)">
+      <span id="atlas-dot" style="width:7px;height:7px;border-radius:50%;background:var(--amber);display:inline-block"></span>
+      <span id="atlas-label">Local</span>
+      <div class="tooltip">MongoDB Atlas connection status</div>
+    </div>
+    <div class="nav-user" onclick="App.handleUserNav()" style="cursor:pointer" title="Manage Authentication / Credentials">
+      <div class="avatar" id="nav-user-initials">GU</div>
+      <div class="nav-user-info">
+        <div class="nav-user-name" id="nav-user-name">Guest User</div>
+        <div class="nav-user-role" id="nav-user-role-label">Candidate</div>
+      </div>
+    </div>
+    <button id="btn-logout" class="btn btn-ghost btn-sm" onclick="App.logout()" style="padding:4px 8px; font-size:11px; margin-left:4px; display:none" title="Sign Out">Logout ➔</button>
+  </div>
+</nav>
+
+<!-- TOAST -->
+<div id="toast-container"></div>
+
+<!-- ======================================================== -->
+<!-- PAGE: LANDING                                            -->
+<!-- ======================================================== -->
+<div id="page-landing" class="page">
+  <section class="hero">
+    <div class="container">
+      <div class="hero-content">
+        <div class="hero-eyebrow"><span class="dot"></span>AI-Powered Interview Platform</div>
+        <h1 class="heading-xl">Ace Your Next <span class="gradient-text">Interview</span> with AI</h1>
+        <p class="hero-desc">Upload your resume, get instant skill analysis, practice with an AI interviewer, and receive a detailed performance report — all in one platform.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary btn-lg" onclick="App.navigate('upload')">🚀 Start Free Interview</button>
+          <button class="btn btn-outline btn-lg" onclick="App.navigate('dashboard')">📊 View Dashboard</button>
+        </div>
+        <div class="hero-stats">
+          <div><div class="hero-stat-val gradient-text">3</div><div class="hero-stat-lbl">Job Domains</div></div>
+          <div><div class="hero-stat-val gradient-text">33+</div><div class="hero-stat-lbl">Interview Questions</div></div>
+          <div><div class="hero-stat-val gradient-text">AI</div><div class="hero-stat-lbl">Powered Feedback</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="hero-ring"></div>
+      <div class="hero-ring"></div>
+      <div class="hero-ring"></div>
+      <div class="hero-center"><div class="hero-brain">🧠</div></div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features-section">
+    <div class="container">
+      <div class="section-header">
+        <h2 class="heading-lg">Everything You Need to <span class="gradient-text">Succeed</span></h2>
+        <p>A complete interview preparation ecosystem powered by artificial intelligence.</p>
+      </div>
+      <div class="grid-3">
+        <div class="feature-card animate-in" style="animation-delay:0.05s">
+          <div class="feature-icon feature-icon-indigo">📄</div>
+          <h3>Resume Parsing</h3>
+          <p>AI extracts skills, experience, education, and projects from your resume automatically.</p>
+        </div>
+        <div class="feature-card animate-in" style="animation-delay:0.1s">
+          <div class="feature-icon feature-icon-violet">🎯</div>
+          <h3>Skill Matching</h3>
+          <p>Compare your profile against job requirements and get a compatibility score instantly.</p>
+        </div>
+        <div class="feature-card animate-in" style="animation-delay:0.15s">
+          <div class="feature-icon feature-icon-cyan">🎤</div>
+          <h3>Voice Answers</h3>
+          <p>Answer questions verbally using speech recognition — just like a real interview.</p>
+        </div>
+        <div class="feature-card animate-in" style="animation-delay:0.2s">
+          <div class="feature-icon feature-icon-emerald">🤖</div>
+          <h3>AI Interviewer</h3>
+          <p>Face a virtual AI interviewer that reads questions aloud and adapts to your profile.</p>
+        </div>
+        <div class="feature-card animate-in" style="animation-delay:0.25s">
+          <div class="feature-icon feature-icon-rose">😊</div>
+          <h3>Emotion Analysis</h3>
+          <p>Real-time facial expression and confidence analysis using your webcam.</p>
+        </div>
+        <div class="feature-card animate-in" style="animation-delay:0.3s">
+          <div class="feature-icon feature-icon-amber">📊</div>
+          <h3>Detailed Reports</h3>
+          <p>Get a comprehensive feedback report with scores, strengths, weaknesses, and tips.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Role Cards -->
+  <section class="roles-section">
+    <div class="container">
+      <div class="section-header">
+        <h2 class="heading-lg">Choose Your <span class="gradient-text-cyan">Interview Track</span></h2>
+        <p>Specialized interview modules for three high-demand tech roles.</p>
+      </div>
+      <div class="grid-3">
+        <div class="role-card" onclick="quickStartRole('data-analyst')">
+          <span class="role-icon">📊</span>
+          <h3>Data Analyst</h3>
+          <p>SQL, Python, Statistics, Visualization, Machine Learning</p>
+          <div class="role-tags">
+            <span class="role-tag">SQL</span><span class="role-tag">Python</span>
+            <span class="role-tag">Tableau</span><span class="role-tag">Statistics</span>
+          </div>
+          <button class="btn btn-outline w-full">Start Interview →</button>
+        </div>
+        <div class="role-card" onclick="quickStartRole('web-developer')">
+          <span class="role-icon">🌐</span>
+          <h3>Web Developer</h3>
+          <p>React, Node.js, APIs, Performance, Architecture</p>
+          <div class="role-tags">
+            <span class="role-tag">React</span><span class="role-tag">Node.js</span>
+            <span class="role-tag">JavaScript</span><span class="role-tag">CSS</span>
+          </div>
+          <button class="btn btn-outline w-full">Start Interview →</button>
+        </div>
+        <div class="role-card" onclick="quickStartRole('software-engineer')">
+          <span class="role-icon">⚙️</span>
+          <h3>Software Engineer</h3>
+          <p>Algorithms, System Design, OOP, Scalability, Java/Python</p>
+          <div class="role-tags">
+            <span class="role-tag">DSA</span><span class="role-tag">System Design</span>
+            <span class="role-tag">Java</span><span class="role-tag">OOP</span>
+          </div>
+          <button class="btn btn-outline w-full">Start Interview →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ======================================================== -->
+<!-- PAGE: UPLOAD                                             -->
+<!-- ======================================================== -->
+<div id="page-upload" class="page hidden">
+  <div class="container">
+    <div class="upload-container">
+      <div class="text-center mb-24">
+        <h1 class="heading-lg mb-8">Upload Your <span class="gradient-text">Resume</span></h1>
+        <p class="text-secondary">Our AI will parse your resume and match you with the best interview track.</p>
+      </div>
+
+      <div class="upload-zone" id="upload-zone">
+        <span class="upload-icon">📤</span>
+        <h3>Drag & Drop your resume here</h3>
+        <p>or click to browse files</p>
+        <div class="upload-formats">
+          <span class="upload-format">PDF</span>
+          <span class="upload-format">DOC</span>
+          <span class="upload-format">DOCX</span>
+          <span class="upload-format">TXT</span>
+        </div>
+        <input type="file" id="file-input" accept=".pdf,.doc,.docx,.txt" />
+      </div>
+
+      <div class="upload-progress-wrap hidden" id="upload-progress-wrap">
+        <p class="upload-filename" id="upload-filename"></p>
+        <div class="progress-bar mt-8">
+          <div class="progress-fill" id="upload-progress-fill" style="width:0%"></div>
+        </div>
+        <p class="text-sm text-secondary mt-8" id="upload-progress-label">Uploading...</p>
+      </div>
+
+      <div class="flex gap-12 mt-20 justify-center">
+        <button class="btn btn-ghost" id="btn-use-sample">🧪 Use Sample Resume</button>
+        <button class="btn btn-primary" id="btn-proceed-matching" disabled>
+          Analyze & Match Roles →
+        </button>
+      </div>
+
+      <!-- Warning Banner (auto-shown when name cannot be parsed) -->
+      <div id="parse-warning-banner" class="hidden mt-20"></div>
+
+      <!-- Correction Form (shown when auto-parse is uncertain) -->
+      <div id="correction-form" class="card hidden mt-16">
+        <h3 class="heading-sm mb-16">✏️ Confirm / Correct Your Details</h3>
+        <p class="text-sm text-secondary mb-16">Please verify and correct the information extracted from your resume.</p>
+        <div class="info-grid mb-16">
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input class="form-input" id="correct-name" type="text" placeholder="e.g. Priya Sharma" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email *</label>
+            <input class="form-input" id="correct-email" type="email" placeholder="e.g. priya@email.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Experience</label>
+            <input class="form-input" id="correct-exp" type="text" placeholder="e.g. 3 Years" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Education</label>
+            <input class="form-input" id="correct-edu" type="text" placeholder="e.g. B.Tech Computer Science" />
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label class="form-label">Experience Level (For AI Interview) *</label>
+            <select class="form-input" id="correct-level" style="cursor:pointer">
+              <option value="Fresher">Fresher (0-2 years)</option>
+              <option value="Experienced">Experienced (2+ years)</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="ResumePage.applyCorrections()">✅ Confirm & Continue</button>
+      </div>
+
+      <!-- Parsed Results -->
+      <div id="parsed-results" class="hidden mt-24">
+        <div class="card mb-20">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h3 class="heading-sm mb-0">✅ Resume Parsed Successfully</h3>
+            <div class="badge" style="background: var(--surface-light); border: 1px solid var(--border); font-size: 13px; font-weight: 700;">ATS Score: <span id="parsed-ats-score" class="gradient-text">—</span>/100</div>
+          </div>
+          <div class="info-grid">
+            <div class="info-item"><div class="info-item-label">Full Name</div><div class="info-item-val" id="parsed-name">—</div></div>
+            <div class="info-item"><div class="info-item-label">Email</div><div class="info-item-val" id="parsed-email">—</div></div>
+            <div class="info-item"><div class="info-item-label">Experience</div><div class="info-item-val" id="parsed-exp">—</div></div>
+            <div class="info-item"><div class="info-item-label">Education</div><div class="info-item-val" id="parsed-edu">—</div></div>
+          </div>
+        </div>
+        <div class="card mb-20">
+          <h3 class="heading-sm mb-16">🛠️ Detected Skills</h3>
+          <div class="skill-chips" id="parsed-skills"></div>
+        </div>
+        <div class="grid-2 mb-20">
+          <div class="card card-sm">
+            <h3 class="heading-sm mb-12">🔸 Projects</h3>
+            <div id="parsed-projects"></div>
+          </div>
+          <div class="card card-sm">
+            <h3 class="heading-sm mb-12">🏆 Certifications</h3>
+            <div id="parsed-certs"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- PAGE: ROLE MATCHING                                      -->
+<!-- ======================================================== -->
+<div id="page-matching" class="page hidden">
+  <div class="container">
+    <div class="matching-container">
+      <div class="text-center mb-24">
+        <h1 class="heading-lg mb-8">AI Role <span class="gradient-text">Matching</span></h1>
+        <p class="text-secondary">
+          Based on <strong id="match-candidate-name">your</strong> profile 
+          (<span id="match-skill-count">0</span> skills detected), here are your best matches:
+        </p>
+      </div>
+
+      <div class="card mb-24" style="display:flex;gap:32px;align-items:center;justify-content:center;flex-wrap:wrap">
+        <div class="text-center">
+          <div style="font-size:36px;font-weight:900;font-family:'Space Grotesk',sans-serif;" id="match-top-score" class="gradient-text">—</div>
+          <div class="text-sm text-muted mt-4">Best Match Score</div>
+        </div>
+        <div class="divider" style="height:48px;width:1px;margin:0"></div>
+        <div class="text-center">
+          <div style="font-size:20px;font-weight:700;" id="match-top-role">—</div>
+          <div class="text-sm text-muted mt-4">Recommended Role</div>
+        </div>
+      </div>
+
+      <div id="role-matches-list" class="mb-24"></div>
+
+      <div class="card mb-24">
+        <h3 class="heading-sm mb-16">📈 Skill Gap Analysis</h3>
+        <div id="skill-gap-list"></div>
+      </div>
+
+      <!-- Interview Customization Form -->
+      <div class="card mb-24">
+        <h3 class="heading-sm mb-16">⚙️ Customize Your Mock Interview</h3>
+        <div class="info-grid mb-16">
+          <div class="form-group">
+            <label class="form-label">Experience Level</label>
+            <select class="form-input" id="setup-exp-level" style="cursor:pointer">
+              <option value="Fresher">🎓 Fresher (0-2 years)</option>
+              <option value="Experienced">💼 Experienced (2+ years)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Company Target Track</label>
+            <select class="form-input" id="setup-company-track" style="cursor:pointer">
+              <option value="Standard">🌐 Standard SDE Profile</option>
+              <option value="Google">🤖 Google (Algorithms & Design)</option>
+              <option value="Amazon">📦 Amazon (Leadership Principles)</option>
+              <option value="Microsoft">💻 Microsoft (Architecture & Algorithms)</option>
+              <option value="TCS">🏰 TCS (Aptitude & Basics)</option>
+              <option value="Infosys">⚙️ Infosys (Core Theory & Fundamentals)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">AI Interviewer Personality</label>
+            <select class="form-input" id="setup-personality" style="cursor:pointer">
+              <option value="Friendly">😊 Friendly Alex (Supportive feedback)</option>
+              <option value="Strict">😐 Strict Sarah (High standard, analytical)</option>
+              <option value="FAANG">🔥 FAANG Bar Raiser (Tough follow-ups)</option>
+              <option value="Startup">🚀 Startup CTO (Fast-paced, pragmatic)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Primary Language</label>
+            <select class="form-input" id="setup-language" style="cursor:pointer">
+              <option value="English">🇬🇧 English</option>
+              <option value="Hindi">🇮🇳 Hindi (हिंदी)</option>
+              <option value="Hinglish">🗣️ Hinglish (Hindi + English)</option>
+            </select>
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label class="form-label">Round Configuration</label>
+            <select class="form-input" id="setup-round-type" style="cursor:pointer">
+              <option value="standard">Standard Track (Technical + HR + Aptitude)</option>
+              <option value="technical">Technical Round (Coding & Theory)</option>
+              <option value="hr">HR / Behavioral Round (Culture Fit)</option>
+              <option value="system_design">System Design (Architecture & Scalability)</option>
+              <option value="aptitude">Aptitude Round (MCQs & Logical)</option>
+              <option value="group_discussion">AI Mock Group Discussion (Multi-agent)</option>
+              <option value="rapid_fire">Rapid Fire Round (Timed Answers)</option>
+            </select>
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label class="form-label">Match Against Specific Recruiter Job Posting</label>
+            <select class="form-input" id="setup-job-posting" style="cursor:pointer">
+              <option value="standard">Standard Profile (Generic AI Best Fit)</option>
+              <!-- Recruiter posted jobs will be injected here -->
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-between items-center" style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border)">
+          <div style="display:flex; flex-direction:column">
+            <span style="font-weight:600; font-size:14px">🎤 Voice Interview Mode</span>
+            <span style="font-size:12px; color:var(--text-secondary)">Read questions aloud & enable verbal answers</span>
+          </div>
+          <label class="switch-wrap" style="position:relative; display:inline-block; width:50px; height:26px;">
+            <input type="checkbox" id="setup-voice-toggle" style="opacity:0; width:0; height:0;" checked>
+            <span class="switch-slider" style="position:absolute; cursor:pointer; inset:0; background:#374151; border-radius:34px; transition:0.3s;"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex gap-12 justify-center">
+        <button class="btn btn-ghost" onclick="App.navigate('upload')">← Change Resume</button>
+        <button class="btn btn-primary btn-lg" onclick="MatchingPage.proceedToInterview()">
+          🚀 Start Interview →
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- PAGE: INTERVIEW                                          -->
+<!-- ======================================================== -->
+<div id="page-interview" class="page hidden">
+  <div class="interview-layout">
+
+    <!-- Sidebar -->
+    <aside class="interview-sidebar">
+      <div class="interview-role-badge">
+        <span class="interview-role-icon" id="iv-role-icon">🎯</span>
+        <div>
+          <div class="interview-role-name" id="iv-role-name">Role</div>
+          <div class="interview-role-sub" id="iv-role-sub">Interview</div>
+        </div>
+      </div>
+
+      <div>
+        <p class="text-xs text-muted mb-8" style="text-transform:uppercase;letter-spacing:0.05em">Interview Rounds</p>
+        <div class="round-tabs" id="round-tabs"></div>
+      </div>
+
+      <div class="overall-progress-card">
+        <div class="flex justify-between items-center mb-8">
+          <span class="text-sm font-semibold">Overall Progress</span>
+          <span class="text-sm text-secondary" id="overall-pct">0%</span>
+        </div>
+        <div class="progress-bar mb-12">
+          <div class="progress-fill" id="overall-progress" style="width:0%"></div>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-xs text-muted">Live Score</span>
+          <span class="text-sm font-bold text-emerald" id="live-avg-score">—</span>
+        </div>
+      </div>
+
+      <!-- TTS Voice Configuration -->
+      <div class="card card-sm" style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); padding: 12px; border-radius: var(--radius-md); margin-top: 16px;">
+        <h4 style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--indigo-light); margin-bottom: 8px;">🎙️ TTS Voice Settings</h4>
+        <div class="form-group mb-8">
+          <label class="form-label" style="font-size: 9px; margin-bottom: 4px;">Voice Accent</label>
+          <select id="tts-voice-select" class="form-input" style="padding: 4px 8px; font-size: 11px; cursor: pointer;"></select>
+        </div>
+        <div class="form-group mb-8">
+          <div class="flex justify-between" style="font-size: 9px; color: var(--text-secondary); margin-bottom: 2px;">
+            <span>Speed (Rate)</span>
+            <span id="tts-rate-val">1.0x</span>
+          </div>
+          <input type="range" id="tts-rate-slider" min="0.5" max="2.0" step="0.1" value="1.0" style="width: 100%; height: 3px; cursor: pointer;">
+        </div>
+        <div class="form-group">
+          <div class="flex justify-between" style="font-size: 9px; color: var(--text-secondary); margin-bottom: 2px;">
+            <span>Volume</span>
+            <span id="tts-volume-val">100%</span>
+          </div>
+          <input type="range" id="tts-volume-slider" min="0" max="1.0" step="0.1" value="1.0" style="width: 100%; height: 3px; cursor: pointer;">
+        </div>
+      </div>
+
+      <div style="margin-top:auto">
+        <button class="btn btn-danger w-full" onclick="if(confirm('End interview and view report?'))InterviewPage.finishInterview()">
+          🏁 Finish Interview
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="interview-main">
+
+      <!-- Video Panel -->
+      <div class="video-panel">
+        <div class="video-feed">
+          <div class="video-placeholder" id="video-placeholder">
+            <div class="avatar" style="width:64px;height:64px;font-size:28px">👤</div>
+            <span>Camera not available</span>
+          </div>
+          <video id="user-video" class="hidden" autoplay muted playsinline></video>
+          <div class="video-label">You</div>
+          <div class="emotion-indicators">
+            <div class="emotion-badge" id="emotion-display">😐 Neutral</div>
+            <div class="emotion-badge" id="eye-display">👁️ Eye Contact</div>
+            <div class="emotion-badge" id="confidence-display">💪 80% Confident</div>
+          </div>
+        </div>
+        <div class="video-feed" id="ai-video-feed">
+          <div class="ai-interviewer">
+            <div class="ai-avatar-ring" id="ai-avatar-ring">
+              <span class="ai-avatar-emoji">🤖</span>
+            </div>
+            <div class="ai-name">AI Interviewer</div>
+            <div class="ai-status">
+              <span class="status-dot"></span>
+              <span id="ai-status-text">Ready</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Question Panel -->
+      <div class="question-panel" id="question-panel">
+        <div class="question-header">
+          <div>
+            <span class="question-counter" id="q-counter">Question 1 of 5</span>
+            <div class="progress-bar mt-8" style="width:200px">
+              <div class="progress-fill" id="q-progress-fill" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="question-timer" id="question-timer">⏱ 02:00</div>
+        </div>
+
+        <div class="question-card">
+          <div class="question-type-tag" id="q-type-tag">Technical</div>
+          <div class="question-text" id="q-text">Loading question...</div>
+        </div>
+
+        <!-- Speech Panel -->
+        <div class="speech-panel">
+          <div class="speech-controls">
+            <button class="mic-btn" id="mic-btn" onclick="InterviewPage.toggleRecording()" title="Click to record">
+              🎤
+            </button>
+            <div>
+              <div id="mic-status" class="text-sm text-secondary mb-8">🎤 Click mic to answer verbally</div>
+              <div class="mic-waves" id="mic-waves">
+                <div class="mic-wave"></div><div class="mic-wave"></div>
+                <div class="mic-wave"></div><div class="mic-wave"></div>
+                <div class="mic-wave"></div>
+              </div>
+            </div>
+          </div>
+          <div class="transcript-area" id="transcript-display" data-final="">
+            Your spoken answer will appear here...
+          </div>
+        </div>
+
+        <!-- Written Answer -->
+        <textarea class="answer-textarea" id="answer-textarea" placeholder="Type your answer here, or use the microphone above..."></textarea>
+
+        <!-- Monaco Coding Workspace (Toggled for coding questions) -->
+        <div id="monaco-workspace" class="hidden mb-16">
+          <div class="editor-layout">
+            <div style="display:flex; flex-direction:column;">
+              <div style="display:flex; justify-content:space-between; align-items:center; background:#141528; padding:8px 12px; border-radius:var(--radius-sm) var(--radius-sm) 0 0; font-size:12px; font-weight:600; border:1px solid var(--border)">
+                <span>💻 Code Editor (JavaScript)</span>
+                <button class="btn btn-success btn-sm" id="btn-run-code" style="padding:2px 8px; font-size:11px" onclick="InterviewPage.runLocalCode()">▶ Run Code</button>
+              </div>
+              <div id="monaco-editor-container" class="editor-container-box"></div>
+            </div>
+            
+            <div style="display:flex; flex-direction:column; justify-content: space-between;">
+              <div class="console-title">🖥️ Console Output</div>
+              <div id="monaco-console" class="console-box">Terminal output will appear here...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hint -->
+        <div class="hint-panel hidden" id="hint-panel">
+          <span>💡</span>
+          <span id="hint-text"></span>
+        </div>
+
+        <div class="question-actions">
+          <button class="btn btn-ghost btn-sm" onclick="InterviewPage.showHint()">💡 Hint</button>
+          <button class="btn btn-ghost btn-sm" style="margin-left: 8px; color: var(--rose)" onclick="InterviewPage.skipRound()">⏭️ Skip Round</button>
+          <button class="btn btn-outline" onclick="InterviewPage.submitAnswer()">Submit Answer →</button>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- PAGE: REPORT                                             -->
+<!-- ======================================================== -->
+<div id="page-report" class="page hidden">
+  <div class="container">
+    <div class="report-container">
+
+      <!-- Header Card -->
+      <div class="report-header-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:20px">
+          <div>
+            <div class="badge badge-indigo mb-12">📊 Interview Assessment Report</div>
+            <h1 class="heading-lg" id="report-candidate" style="color:white"></h1>
+            <p style="opacity:0.8;margin-top:6px" id="report-role"></p>
+            <div style="display:flex;gap:20px;margin-top:12px;flex-wrap:wrap">
+              <span style="font-size:13px;opacity:0.7">📅 <span id="report-date"></span></span>
+              <span style="font-size:13px;opacity:0.7">⏱ <span id="report-duration"></span></span>
+            </div>
+          </div>
+          <div class="report-score-ring">
+            <div class="report-score-big" id="report-overall-score">0</div>
+            <div class="report-score-lbl">OVERALL</div>
+            <div style="font-size:20px;font-weight:800;margin-top:2px" id="report-grade"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Metric Cards -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-val" id="metric-technical">—</div>
+          <div class="metric-lbl">Technical Score</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="metric-hr">—</div>
+          <div class="metric-lbl">HR / Behavioral</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="metric-communication">—</div>
+          <div class="metric-lbl">Communication</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="metric-confidence">—</div>
+          <div class="metric-lbl">Confidence</div>
+        </div>
+      </div>
+
+      <!-- Skill Breakdown -->
+      <div class="feedback-section">
+        <h3>📡 Skill Breakdown</h3>
+        <div class="radar-chart" id="radar-chart"></div>
+      </div>
+
+      <!-- Strengths & Weaknesses -->
+      <div class="grid-2 mb-20">
+        <div class="feedback-section" style="margin-bottom:0">
+          <h3>✅ Strengths</h3>
+          <div id="strengths-list"></div>
+        </div>
+        <div class="feedback-section" style="margin-bottom:0">
+          <h3>⚠️ Areas to Improve</h3>
+          <div id="weaknesses-list"></div>
+        </div>
+      </div>
+
+      <!-- Suggestions -->
+      <div class="feedback-section">
+        <h3>🎯 Actionable Suggestions</h3>
+        <div id="suggestions-list"></div>
+      </div>
+
+      <!-- Q&A Breakdown -->
+      <div class="feedback-section" id="report-qa-section">
+        <h3>📋 Live Interview Q&A Breakdown</h3>
+        <p class="text-xs text-muted mb-16">Review your actual answers and scores for each question evaluated during the session.</p>
+        <div id="report-qa-list" style="display:flex; flex-direction:column; gap:16px;">
+          <!-- Detailed Q&A will be injected here -->
+        </div>
+      </div>
+
+      <!-- Voice Playback Panel -->
+      <div class="feedback-section" id="report-playback-section">
+        <h3>🎤 Recorded Audio Answers</h3>
+        <p class="text-xs text-muted mb-16">Review your voice answers to optimize your speaking cadence, clarity, and tone.</p>
+        <div id="report-audio-list" style="display:flex; flex-direction:column; gap:12px;">
+          <!-- Audio rows will be injected -->
+        </div>
+      </div>
+
+      <!-- Personalized Study Roadmap -->
+      <div class="feedback-section" id="report-roadmap-section">
+        <h3>🗺️ AI-Generated Personalized Practice Roadmap</h3>
+        <p class="text-xs text-muted mb-16">Follow this custom study schedule to address your target development areas.</p>
+        <div id="roadmap-tasks-list" style="display:flex; flex-direction:column; gap:10px;">
+          <!-- Checklist tasks will be injected -->
+        </div>
+      </div>
+
+      <!-- Recruiter Review Notes Section -->
+      <div class="feedback-section hidden" id="report-recruiter-notes-section">
+        <h3>✍️ Recruiter Assessment Notes</h3>
+        <div id="report-recruiter-notes" style="font-style:italic; color:var(--indigo-light); background:rgba(99, 102, 241, 0.05); border:1px solid rgba(99, 102, 241, 0.15); border-radius:var(--radius-md); padding:16px; font-size:14px; line-height:1.6">
+          <!-- Recruiter notes will be injected -->
+        </div>
+      </div>
+
+      <!-- Security / Integrity Logs -->
+      <div class="feedback-section">
+        <h3>🛡️ Anti-Cheating & Integrity Report</h3>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
+          <span class="text-sm">Integrity Score: <strong id="report-integrity-score" class="text-emerald">100%</strong></span>
+          <span id="report-integrity-status" class="badge badge-emerald">Secure Session</span>
+        </div>
+        <div id="report-cheat-logs" class="hidden" style="font-family:'Courier New',Courier,monospace; background:rgba(0,0,0,0.2); border:1px solid var(--border); border-radius:var(--radius-md); padding:12px; font-size:12px; line-height:1.5; color:var(--rose)">
+          <!-- Warning list -->
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex gap-12 justify-center flex-wrap mt-24">
+        <button class="btn btn-ghost" onclick="App.navigate('dashboard')">← Dashboard</button>
+        <button class="btn btn-outline" onclick="ReportPage.retakeInterview()">🔁 Retake Interview</button>
+        <button class="btn btn-outline" onclick="ReportPage.copyShareableLink()">🔗 Share Link</button>
+        <button class="btn btn-success" onclick="ReportPage.downloadReport()">⬇ Download Report</button>
+        <button class="btn btn-primary" onclick="App.navigate('upload')">🚀 New Interview</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- PAGE: DASHBOARD                                          -->
+<!-- ======================================================== -->
+<div id="page-dashboard" class="page hidden">
+  <div class="container">
+    <div class="flex justify-between items-center mb-24 flex-wrap gap-12">
+      <div>
+        <h1 class="heading-lg">Welcome back, <span class="gradient-text" id="dash-username">there</span>!</h1>
+        <p class="text-secondary mt-8">Track your progress and keep improving.</p>
+      </div>
+      <button class="btn btn-primary" onclick="DashboardPage.startNew()">+ New Interview</button>
+    </div>
+
+    <!-- Stat Cards -->
+    <div class="stat-cards">
+      <div class="stat-card">
+        <div class="stat-icon">🎯</div>
+        <div class="stat-val gradient-text" id="dash-total-sessions">0</div>
+        <div class="stat-lbl">Total Interviews</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📊</div>
+        <div class="stat-val gradient-text" id="dash-avg-score">--</div>
+        <div class="stat-lbl">Average Score</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🏆</div>
+        <div class="stat-val gradient-text" id="dash-best-score">--</div>
+        <div class="stat-lbl">Best Score</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🌐</div>
+        <div class="stat-val gradient-text" id="dash-roles-tried">0</div>
+        <div class="stat-lbl">Roles Practiced</div>
+      </div>
+    </div>
+
+    <div class="dashboard-grid">
+      <div>
+        <!-- Analytics Trend Chart -->
+        <div class="card mb-20" id="candidate-analytics-card">
+          <h3 class="heading-sm mb-16">📈 Performance Improvement Trend</h3>
+          <div style="height: 220px; position: relative;">
+            <canvas id="candidate-trend-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Session History -->
+        <div class="card mb-20">
+          <h3 class="heading-sm mb-16">📋 Interview History</h3>
+          <div id="session-history"></div>
+        </div>
+
+        <!-- Role Progress -->
+        <div class="card">
+          <h3 class="heading-sm mb-16">📈 Progress by Role</h3>
+          <div id="role-progress-list"></div>
+        </div>
+      </div>
+
+      <!-- Resources Sidebar -->
+      <div class="card" style="height:fit-content">
+        <h3 class="heading-sm mb-16">📚 Learning Resources</h3>
+        <div id="resource-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- PAGE: AUTHENTICATION                                     -->
+<!-- ======================================================== -->
+<div id="page-auth" class="page hidden" style="padding-top: calc(64px + 60px);">
+  <div class="container">
+    <div class="upload-container">
+      <div class="card text-center mb-24 animate-in" style="max-width:480px; margin:0 auto">
+        <h2 class="heading-lg mb-8" id="auth-title">🔐 Enterprise <span class="gradient-text">Sign In</span></h2>
+        <p class="text-secondary mb-24" style="font-size:14px" id="auth-subtitle">Access your personalized candidate prep logs or recruiter dashboard.</p>
+        
+        <form id="auth-form" onsubmit="App.handleAuthSubmit(event)">
+          <div class="form-group mb-16" style="text-align: left;">
+            <label class="form-label">Email Address *</label>
+            <input class="form-input" id="auth-email" type="email" required placeholder="e.g. candidate@example.com" />
+          </div>
+          
+          <div class="form-group mb-16" style="text-align: left;">
+            <label class="form-label">Password *</label>
+            <input class="form-input" id="auth-password" type="password" required placeholder="••••••••" />
+            <small id="auth-password-hint" class="text-muted" style="font-size: 10px; display: none; margin-top: 4px; color: var(--text-secondary)">Must be at least 8 characters with 1 uppercase, 1 lowercase, 1 number, and 1 special char (@$!%*?&#_).</small>
+          </div>
+
+          <div class="form-group mb-24" id="auth-role-group" style="text-align: left; display: none;">
+            <label class="form-label">Select Default Role</label>
+            <select class="form-input" id="auth-role" style="cursor: pointer;">
+              <option value="candidate">Candidate (Student / Job Seeker)</option>
+              <option value="recruiter">Recruiter (Reviewer & Analytics)</option>
+              <option value="admin">Administrator (Moderation & Question Bank)</option>
+            </select>
+          </div>
+          
+          <button class="btn btn-primary w-full btn-lg mb-16" type="submit" id="auth-submit-btn">Sign In</button>
+        </form>
+        
+        <p class="text-sm text-secondary">
+          <span id="auth-toggle-text">Don't have an account?</span> 
+          <a href="javascript:void(0)" onclick="App.toggleAuthMode()" id="auth-toggle-btn" style="color: var(--indigo-light); font-weight: 600; text-decoration: none;">Create Account</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- PAGE: RECRUITER DASHBOARD                                -->
+<!-- ======================================================== -->
+<div id="page-recruiter" class="page hidden" style="padding-top: calc(64px + 40px);">
+  <div class="container">
+    <div class="flex justify-between items-center mb-24 flex-wrap gap-12 animate-in">
+      <div>
+        <h1 class="heading-lg">Recruiter <span class="gradient-text">Analytics Dashboard</span></h1>
+        <p class="text-secondary mt-8">Review candidate profiles, evaluate integrity scores, and compare performance.</p>
+      </div>
+      <div class="flex gap-12">
+        <button class="btn btn-outline btn-sm" onclick="RecruiterPage.exportAnalytics()">⬇ Export CSV Report</button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stat-cards mb-24 animate-in">
+      <div class="stat-card">
+        <div class="stat-icon">👥</div>
+        <div class="stat-val gradient-text" id="rec-total-candidates">0</div>
+        <div class="stat-lbl">Candidates Evaluated</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📈</div>
+        <div class="stat-val gradient-text" id="rec-avg-score">--</div>
+        <div class="stat-lbl">Average Score</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🛡️</div>
+        <div class="stat-val gradient-text" id="rec-integrity-avg">--</div>
+        <div class="stat-lbl">Average Integrity %</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🏆</div>
+        <div class="stat-val gradient-text" id="rec-highest-score">--</div>
+        <div class="stat-lbl">Highest Score</div>
+      </div>
+    </div>
+
+    <div class="dashboard-grid animate-in" style="animation-delay:0.1s">
+      <div>
+        <!-- Candidate Table -->
+        <div class="card mb-24">
+          <h3 class="heading-sm mb-16">📋 Evaluated Candidates</h3>
+          <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse; text-align:left; font-size:14px;">
+              <thead>
+                <tr style="border-bottom:2px solid var(--border); color:var(--text-muted); font-size:12px; text-transform:uppercase;">
+                  <th style="padding:12px 8px;">Candidate Name</th>
+                  <th style="padding:12px 8px;">Target Role</th>
+                  <th style="padding:12px 8px; text-align:center;">Score</th>
+                  <th style="padding:12px 8px; text-align:center;">Integrity</th>
+                  <th style="padding:12px 8px;">Date</th>
+                  <th style="padding:12px 8px; text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="rec-candidate-rows">
+                <!-- Rows will be injected -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Candidate Comparison Matrix -->
+        <div class="card">
+          <h3 class="heading-sm mb-16">⚖️ Candidate Side-by-Side Comparison</h3>
+          <div class="info-grid mb-16">
+            <div class="form-group">
+              <label class="form-label">Compare Candidate A</label>
+              <select class="form-input" id="compare-a" style="cursor:pointer" onchange="RecruiterPage.updateComparison()"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Compare Candidate B</label>
+              <select class="form-input" id="compare-b" style="cursor:pointer" onchange="RecruiterPage.updateComparison()"></select>
+            </div>
+          </div>
+          
+          <!-- Comparison Grid details -->
+          <div id="comparison-details-area" class="hidden">
+            <div style="display:flex; justify-content:space-between; margin-bottom:20px; font-weight:700;">
+              <span id="comp-label-a" class="gradient-text">—</span>
+              <span class="text-secondary">VS</span>
+              <span id="comp-label-b" style="color:var(--cyan)">—</span>
+            </div>
+            <div style="height:250px; position:relative; width:100%; max-width:400px; margin: 0 auto;" class="mb-20">
+              <canvas id="comparison-radar-chart"></canvas>
+            </div>
+            
+            <div class="grid-2 mt-20" style="font-size:13px">
+              <div class="card card-sm">
+                <h4 style="font-weight:600;margin-bottom:8px;color:var(--indigo-light)">Candidate A Strengths</h4>
+                <ul id="comp-strengths-a" style="padding-left:16px; color:var(--text-secondary)"></ul>
+              </div>
+              <div class="card card-sm">
+                <h4 style="font-weight:600;margin-bottom:8px;color:var(--cyan)">Candidate B Strengths</h4>
+                <ul id="comp-strengths-b" style="padding-left:16px; color:var(--text-secondary)"></ul>
+              </div>
+            </div>
+          </div>
+          <p id="comparison-placeholder" class="text-secondary text-center">Select two candidates to compare performance matrix.</p>
+        </div>
+
+        <!-- Candidate Notes / Review Section -->
+        <div class="card mt-24 animate-in" id="rec-notes-card">
+          <h3 class="heading-sm mb-16">✍️ Candidate Assessment & Notes</h3>
+          <div class="form-group mb-12">
+            <label class="form-label" style="font-size:11px">Select Candidate Profile</label>
+            <select class="form-input" id="rec-notes-candidate" style="cursor:pointer" onchange="RecruiterPage.loadCandidateReview()"></select>
+          </div>
+          <div class="form-group mb-12">
+            <label class="form-label" style="font-size:11px">Recruiter Evaluation Notes</label>
+            <textarea class="answer-textarea" id="rec-notes-text" style="min-height:80px; margin-bottom:8px" placeholder="Write feedback summary, strengths/weaknesses observations, or interview comments..."></textarea>
+          </div>
+          <div class="flex gap-12 justify-end" style="margin-top:10px">
+            <button class="btn btn-outline btn-sm" onclick="RecruiterPage.sendInviteEmail()">📨 Send Retake Invite</button>
+            <button class="btn btn-primary btn-sm" onclick="RecruiterPage.saveCandidateReview()">💾 Save Assessment Notes</button>
+          </div>
+          <div id="rec-email-log-box" class="hidden mt-16">
+            <div class="console-title">📨 Simulated Email Dispatch Log</div>
+            <div id="rec-email-log" style="font-family:'Courier New',Courier,monospace; font-size:11px; background:#04040a; padding:10px; border-radius:var(--radius-sm); border:1px solid var(--border); color:#a2b9e7; max-height:85px; overflow-y:auto; line-height:1.4"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right sidebar: Score distribution -->
+      <div class="flex-col gap-20" style="display:flex">
+        <div class="card">
+          <h3 class="heading-sm mb-16">📊 Score Distribution Chart</h3>
+          <div style="height:220px; position:relative;">
+            <canvas id="score-dist-chart"></canvas>
+          </div>
+        </div>
+        
+        <div class="card">
+          <h3 class="heading-sm mb-12">🔑 Top Recruiter Insights</h3>
+          <ul style="font-size:12px; color:var(--text-secondary); padding-left:16px; display:flex; flex-direction:column; gap:12px;">
+            <li><strong>Integrity Threshold:</strong> Candidates with less than 75% integrity are marked with warning flags.</li>
+            <li><strong>Technical Fit:</strong> Candidates applying for Web Developer roles show the highest average score (82%).</li>
+            <li><strong>Roadmap Effect:</strong> Follow-up roadmaps have improved repeat candidate scores by an average of 14%.</li>
+          </ul>
+        </div>
+
+        <!-- Job Postings Board -->
+        <div class="card">
+          <h3 class="heading-sm mb-16">💼 Job Postings Board</h3>
+          <form id="rec-job-form" onsubmit="RecruiterPage.createJobPosting(e => RecruiterPage.handleJobSubmit(e))" style="display:flex; flex-direction:column; gap:12px;">
+            <div class="form-group">
+              <label class="form-label" style="font-size:10px">Job Title *</label>
+              <input class="form-input" id="job-title" type="text" required placeholder="e.g. Senior Frontend Engineer" style="padding:6px 12px; font-size:13px">
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-size:10px">Required Skills (comma separated) *</label>
+              <input class="form-input" id="job-skills" type="text" required placeholder="React, CSS, JavaScript" style="padding:6px 12px; font-size:13px">
+            </div>
+            <button class="btn btn-primary btn-sm w-full" type="button" onclick="RecruiterPage.handleJobSubmit()">+ Post Mock Job</button>
+          </form>
+          <div class="divider" style="margin:16px 0"></div>
+          <div id="rec-jobs-list" style="display:flex; flex-direction:column; gap:8px; max-height:150px; overflow-y:auto; font-size:12px; color:var(--text-secondary)">
+            <!-- Jobs will be rendered here -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- PAGE: ADMIN PANEL                                        -->
+<!-- ======================================================== -->
+<div id="page-admin" class="page hidden" style="padding-top: calc(64px + 40px);">
+  <div class="container">
+    <div class="flex justify-between items-center mb-24 flex-wrap gap-12 animate-in">
+      <div>
+        <h1 class="heading-lg">System <span class="gradient-text">Administration</span></h1>
+        <p class="text-secondary mt-8">Configure API fallback modes, view connection latency, and manage the mock Question Bank.</p>
+      </div>
+    </div>
+
+    <div class="grid-3 mb-24 animate-in">
+      <div class="card text-center">
+        <h3 class="heading-sm mb-8">Fallback Mode</h3>
+        <div class="flex justify-center items-center gap-12 mt-12">
+          <span class="text-sm text-secondary">Active Failover</span>
+          <label class="switch-wrap" style="position:relative; display:inline-block; width:50px; height:26px;">
+            <input type="checkbox" id="admin-fallback-toggle" onchange="AdminPage.toggleFallback(this.checked)" style="opacity:0; width:0; height:0;">
+            <span class="switch-slider" style="position:absolute; cursor:pointer; inset:0; background:#374151; border-radius:34px; transition:0.3s;"></span>
+          </label>
+        </div>
+        <p class="text-xs text-muted mt-12">Force pre-defined offline grading if API is throttled or key is revoked.</p>
+      </div>
+      
+      <div class="card text-center">
+        <h3 class="heading-sm mb-8">Groq API Health</h3>
+        <div class="flex justify-center items-center gap-8 mt-12">
+          <span id="api-health-dot" style="width:10px;height:10px;border-radius:50%;background:var(--emerald);display:inline-block"></span>
+          <span id="api-health-status" style="font-weight:700;color:var(--emerald)">HEALTHY</span>
+        </div>
+        <p class="text-xs text-muted mt-12">Base Latency: <strong id="api-health-latency">145ms</strong></p>
+      </div>
+
+      <div class="card text-center">
+        <h3 class="heading-sm mb-8">Moderation Filter</h3>
+        <div class="flex justify-center items-center gap-8 mt-12">
+          <span style="font-size:18px">🛡️</span>
+          <span style="font-weight:700">Strict Safety Check</span>
+        </div>
+        <p class="text-xs text-muted mt-12">Standard prompts filter toxic inputs/outputs.</p>
+      </div>
+    </div>
+
+    <div class="dashboard-grid animate-in" style="animation-delay:0.1s">
+      <div>
+        <!-- Question Bank Manager -->
+        <div class="card mb-24">
+          <div class="flex justify-between items-center mb-16 flex-wrap gap-12">
+            <h3 class="heading-sm mb-0">🛠️ Question Bank Editor</h3>
+            <button class="btn btn-primary btn-sm" onclick="AdminPage.showAddQuestionModal()">+ Add Question</button>
+          </div>
+          
+          <div class="info-grid mb-16">
+            <div class="form-group">
+              <label class="form-label">Filter Track</label>
+              <select class="form-input" id="admin-filter-role" style="font-size:13px; cursor:pointer" onchange="AdminPage.renderQuestions()">
+                <option value="all">All Tracks</option>
+                <option value="data-analyst">Data Analyst</option>
+                <option value="web-developer">Web Developer</option>
+                <option value="software-engineer">Software Engineer</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Filter Round</label>
+              <select class="form-input" id="admin-filter-round" style="font-size:13px; cursor:pointer" onchange="AdminPage.renderQuestions()">
+                <option value="all">All Rounds</option>
+                <option value="technical">Technical</option>
+                <option value="hr">HR / Behavioral</option>
+                <option value="aptitude">Aptitude</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="overflow-y:auto; max-height:400px; border:1px solid var(--border); border-radius:var(--radius-md)">
+            <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px;">
+              <thead>
+                <tr style="border-bottom:1px solid var(--border); background:rgba(255,255,255,0.02); color:var(--text-muted); text-transform:uppercase;">
+                  <th style="padding:10px;">Question text</th>
+                  <th style="padding:10px; width:100px;">Round</th>
+                  <th style="padding:10px; width:100px;">Type</th>
+                  <th style="padding:10px; text-align:right; width:90px;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="admin-question-rows">
+                <!-- Rows will be injected -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right side: AI Connection Logs -->
+      <div class="card">
+        <h3 class="heading-sm mb-16">🖥️ AI Pipeline Audit Logs</h3>
+        <div id="admin-logs-terminal" style="font-family:'Courier New',Courier,monospace; background:#04040a; border-radius:var(--radius-md); padding:16px; font-size:11px; height:450px; overflow-y:auto; line-height:1.5; color:#a2b9e7; border: 1px solid var(--border)">
+          [08:16:32] System Boot Sequence started...<br>
+          [08:16:35] Auth API service verified.<br>
+          [08:16:38] Local offline DB synced (3 sessions loaded).<br>
+          [08:16:41] Atlas App Services verified offline.<br>
+          [08:16:43] Groq Engine pipeline ready.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal for adding/editing questions -->
+<div id="add-question-modal" class="modal-overlay hidden">
+  <div class="modal">
+    <h3 class="heading-md mb-16" id="q-modal-title">Add New Question</h3>
+    <form id="add-question-form" onsubmit="AdminPage.handleQuestionSubmit(event)">
+      <input type="hidden" id="q-modal-id">
+      <div class="form-group mb-12">
+        <label class="form-label">Role Track *</label>
+        <select class="form-input" id="q-modal-role" required style="cursor:pointer">
+          <option value="data-analyst">Data Analyst</option>
+          <option value="web-developer">Web Developer</option>
+          <option value="software-engineer">Software Engineer</option>
+        </select>
+      </div>
+      <div class="form-group mb-12">
+        <label class="form-label">Round Key *</label>
+        <select class="form-input" id="q-modal-round" required style="cursor:pointer">
+          <option value="technical">Technical</option>
+          <option value="hr">HR/Behavioral</option>
+          <option value="aptitude">Aptitude</option>
+        </select>
+      </div>
+      <div class="form-group mb-12">
+        <label class="form-label">Question Type *</label>
+        <input class="form-input" id="q-modal-type" type="text" placeholder="e.g. Conceptual, Coding, Scenario" required>
+      </div>
+      <div class="form-group mb-12">
+        <label class="form-label">Question Text *</label>
+        <textarea class="form-input" id="q-modal-text" style="min-height:80px;" placeholder="What is the question..." required></textarea>
+      </div>
+      <div class="form-group mb-20">
+        <label class="form-label">Interviewer Hint</label>
+        <input class="form-input" id="q-modal-hint" type="text" placeholder="A short hint...">
+      </div>
+      <div class="flex gap-12 justify-end">
+        <button class="btn btn-ghost" type="button" onclick="AdminPage.closeQuestionModal()">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save Question</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- PAGE: GROUP DISCUSSION                                   -->
+<!-- ======================================================== -->
+<div id="page-discussion" class="page hidden" style="padding-top: calc(64px + 40px);">
+  <div class="container">
+    <div class="flex justify-between items-center mb-16 flex-wrap gap-12 animate-in">
+      <div>
+        <div class="badge badge-cyan mb-8">🗣️ AI-Powered Mock Group Discussion</div>
+        <h1 class="heading-lg" id="gd-topic-title">Topic: Monolithic vs Microservices</h1>
+        <p class="text-secondary mt-4">Participate live with 3 AI agents. Interrupted turns and rebuttals are simulated.</p>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="GroupDiscussionPage.leaveDiscussion()">🏁 Leave Discussion</button>
+    </div>
+
+    <div class="interview-layout animate-in" style="grid-template-columns: 1fr 340px; gap:20px; min-height:550px">
+      <!-- Left Side: Live debate screen -->
+      <div class="flex-col gap-16" style="display:flex;">
+        <!-- Video Grid of Conference -->
+        <div class="grid-2" style="gap:16px;">
+          <!-- Candidate camera/card -->
+          <div class="video-feed" style="aspect-ratio: 16/9; background:#0a0b14; border:2px solid var(--indigo);">
+            <video id="gd-user-video" autoplay muted playsinline style="width:100%; height:100%; object-fit:cover;" class="hidden"></video>
+            <div class="video-placeholder" id="gd-user-video-placeholder">
+              <div class="avatar" style="width:52px;height:52px;">👤</div>
+              <span style="font-size:12px">Connecting camera...</span>
+            </div>
+            <div class="video-label" id="gd-user-label">You (Candidate)</div>
+            <div class="emotion-indicators">
+              <div class="emotion-badge" id="gd-user-speaking" style="color:var(--rose)">🎙️ Mic Muted</div>
+            </div>
+          </div>
+
+          <!-- AI Participant 1 -->
+          <div class="video-feed" id="gd-card-agent1" style="aspect-ratio: 16/9; background:#0a0b14; display:flex; justify-content:center; align-items:center; border: 1px solid var(--border)">
+            <div style="text-align:center;">
+              <div class="avatar animate-scale" id="gd-avatar-agent1" style="width:60px; height:60px; font-size:24px; margin: 0 auto 8px; border:2px solid transparent; transition: all 0.3s ease;">👨‍💼</div>
+              <div style="font-weight:600; font-size:14px;" id="gd-name-agent1">Rohan (Tech Lead)</div>
+              <div style="font-size:11px; color:var(--text-muted);" id="gd-status-agent1">Listening</div>
+            </div>
+          </div>
+
+          <!-- AI Participant 2 -->
+          <div class="video-feed" id="gd-card-agent2" style="aspect-ratio: 16/9; background:#0a0b14; display:flex; justify-content:center; align-items:center; border: 1px solid var(--border)">
+            <div style="text-align:center;">
+              <div class="avatar animate-scale" id="gd-avatar-agent2" style="width:60px; height:60px; font-size:24px; margin: 0 auto 8px; border:2px solid transparent; transition: all 0.3s ease;">👩‍💻</div>
+              <div style="font-weight:600; font-size:14px;" id="gd-name-agent2">Priya (SDE-2)</div>
+              <div style="font-size:11px; color:var(--text-muted);" id="gd-status-agent2">Listening</div>
+            </div>
+          </div>
+
+          <!-- AI Participant 3 -->
+          <div class="video-feed" id="gd-card-agent3" style="aspect-ratio: 16/9; background:#0a0b14; display:flex; justify-content:center; align-items:center; border: 1px solid var(--border)">
+            <div style="text-align:center;">
+              <div class="avatar animate-scale" id="gd-avatar-agent3" style="width:60px; height:60px; font-size:24px; margin: 0 auto 8px; border:2px solid transparent; transition: all 0.3s ease;">👨‍🎓</div>
+              <div style="font-weight:600; font-size:14px;" id="gd-name-agent3">John (Architect)</div>
+              <div style="font-size:11px; color:var(--text-muted);" id="gd-status-agent3">Listening</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Debate Transcripts -->
+        <div class="card flex-1" style="display:flex; flex-direction:column; padding:20px; max-height:220px; overflow-y:auto; background:rgba(0,0,0,0.3)">
+          <h4 style="font-size:11px; font-weight:600; margin-bottom:12px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.05em">Live Room Transcript</h4>
+          <div id="gd-transcript-log" style="font-size:13px; display:flex; flex-direction:column; gap:10px; overflow-y:auto; flex:1">
+            <p style="color:var(--text-muted); font-style:italic">The group discussion moderator is initiating the round...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Side: Discussion controls and status -->
+      <div class="flex-col gap-16" style="display:flex;">
+        <div class="card" style="height:100%; display:flex; flex-direction:column;">
+          <h3 class="heading-sm mb-12">🎤 Your Panel</h3>
+          <p class="text-xs text-secondary mb-16">Wait for an opening, then click "Interject" to state your viewpoint verbally or type in the box below.</p>
+          
+          <button class="btn btn-primary w-full btn-lg mb-12" id="gd-speak-btn" onclick="GroupDiscussionPage.toggleRecording()">
+            🎙️ Speak / Interject
+          </button>
+          
+          <div style="font-size:11px; color:var(--text-muted); text-align:center;" class="mb-16" id="gd-mic-label">
+            Mic is muted. Press button to interrupt and debate.
+          </div>
+
+          <textarea class="answer-textarea flex-1 mb-12" id="gd-text-input" style="min-height:90px;" placeholder="Type your arguments here if you prefer to write..."></textarea>
+          <button class="btn btn-outline w-full btn-sm mb-12" onclick="GroupDiscussionPage.submitTextArgument()">
+            Submit Written Argument
+          </button>
+          
+          <div class="divider" style="margin:16px 0"></div>
+          
+          <div class="flex justify-between items-center mb-8" style="font-size:12px">
+            <span class="text-secondary">Your speaking time</span>
+            <span id="gd-user-time" class="font-bold">0s</span>
+          </div>
+          <div class="flex justify-between items-center" style="font-size:12px">
+            <span class="text-secondary">Interruption score</span>
+            <span id="gd-interruption-score" class="font-bold text-emerald">Perfect</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal for Roadmap Quiz -->
+<div id="roadmap-quiz-modal" class="modal-overlay hidden">
+  <div class="modal" style="max-width:550px">
+    <h3 class="heading-md mb-8" id="quiz-modal-title">Topic Practice Quiz</h3>
+    <p class="text-xs text-muted mb-16">Answer all 3 questions correctly to complete this roadmap task.</p>
+    <div id="quiz-questions-container" style="display:flex; flex-direction:column; gap:16px; margin-bottom:20px; text-align:left;">
+      <!-- Quiz questions will be injected -->
+    </div>
+    <div class="flex gap-12 justify-end">
+      <button class="btn btn-ghost" onclick="ReportPage.closeQuizModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="ReportPage.submitQuiz()">Submit Quiz</button>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts (order matters) -->
+<script src="js/config.js"></script>
+<script src="js/db.js"></script>
+<script src="js/app.js"></script>
+<script src="js/resume.js"></script>
+<script src="js/interview.js"></script>
+<script src="js/report.js"></script>
+<script src="js/recruiter.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/group_discussion.js"></script>
+<script>
+  // Quick start from landing role cards
+  function quickStartRole(roleId) {
+    App.state.selectedRole = roleId;
+    App.navigate('interview');
+  }
+
+  // Init on load
+  window.addEventListener('DOMContentLoaded', () => {
+    ResumePage.init();
+
+    // Sync RBAC Custom Dropdown value
+    const role = App.state.user.role;
+    const icons = { candidate: '🎓', recruiter: '👥', admin: '⚙️' };
+    const labels = { candidate: 'Candidate', recruiter: 'Recruiter', admin: 'Admin' };
+    const iconEl = document.getElementById('rbac-active-icon');
+    const labelEl = document.getElementById('rbac-active-label');
+    if (iconEl) iconEl.textContent = icons[role] || '🎓';
+    if (labelEl) labelEl.textContent = labels[role] || 'Candidate';
+
+    const roleLabel = document.getElementById('nav-user-role-label');
+    if (roleLabel) roleLabel.textContent = role.charAt(0).toUpperCase() + role.slice(1);
+    
+    const recLink = document.getElementById('nav-recruiter');
+    const admLink = document.getElementById('nav-admin');
+    if (recLink) recLink.classList.toggle('hidden', role === 'candidate');
+    if (admLink) admLink.classList.toggle('hidden', role !== 'admin');
+
+    // Restore user name in nav
+    const nameEl = document.getElementById('nav-user-name');
+    const initEl = document.getElementById('nav-user-initials');
+    if (nameEl) nameEl.textContent = App.state.user.name || 'Guest User';
+    if (initEl) initEl.textContent = App.state.user.initials || 'GU';
+
+    // Navbar scroll effect
+    window.addEventListener('scroll', () => {
+      document.getElementById('main-navbar').classList.toggle('scrolled', window.scrollY > 20);
+    });
+
+    // Load voices for speech synthesis
+    window.speechSynthesis && window.speechSynthesis.getVoices();
+
+    // Test MongoDB Atlas connection and update status indicator
+    async function checkAtlasStatus() {
+      const dot = document.getElementById('atlas-dot');
+      const label = document.getElementById('atlas-label');
+      if (!MongoConfig.isConfigured) {
+        dot.style.background = 'var(--amber)';
+        label.textContent = 'Local';
+        return;
+      }
+      dot.style.background = 'var(--amber)';
+      label.textContent = 'Connecting...';
+      const result = await DB.testConnection();
+      if (result.success) {
+        dot.style.background = 'var(--emerald)';
+        dot.style.boxShadow = '0 0 6px var(--emerald)';
+        label.textContent = 'Atlas ✓';
+        App.toast('☁️ Connected to MongoDB Atlas', 'success');
+      } else {
+        dot.style.background = 'var(--rose)';
+        label.textContent = 'Atlas ✗';
+        console.warn('Atlas connection failed:', result.error);
+      }
+    }
+    checkAtlasStatus();
+  });
+</script>
+</body>
+</html>

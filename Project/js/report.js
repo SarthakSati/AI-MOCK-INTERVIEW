@@ -1,0 +1,288 @@
+// ============================================================
+// report.js — Feedback Report & Dashboard Pages
+// ============================================================
+
+const ReportPage = (() => {
+  function render() {
+    const r = App.state.reportData;
+    if (!r) return;
+
+    // Header
+    document.getElementById('report-candidate').textContent = r.candidateName;
+    document.getElementById('report-role').textContent = `${r.roleIcon} ${r.role}`;
+    document.getElementById('report-date').textContent = App.formatDate(r.date);
+    document.getElementById('report-duration').textContent = `${r.duration} min`;
+    document.getElementById('report-overall-score').textContent = r.overallScore;
+    document.getElementById('report-grade').textContent = getGrade(r.overallScore);
+
+    // Metrics
+    document.getElementById('metric-technical').textContent = r.technicalScore + '%';
+    document.getElementById('metric-hr').textContent = r.hrScore + '%';
+    document.getElementById('metric-communication').textContent = r.communicationScore + '%';
+    document.getElementById('metric-confidence').textContent = r.confidenceScore + '%';
+
+    // Color code metrics
+    ['technical','hr','communication','confidence'].forEach(key => {
+      const el = document.getElementById(`metric-${key}`);
+      const val = r[key + 'Score'];
+      el.style.color = val >= 80 ? 'var(--emerald)' : val >= 60 ? 'var(--amber)' : 'var(--rose)';
+    });
+
+    // Strengths
+    const strEl = document.getElementById('strengths-list');
+    strEl.innerHTML = r.strengths.map(s => `
+      <div class="strength-item">
+        <span class="feedback-dot feedback-dot-green"></span>
+        <span class="feedback-text">${s}</span>
+      </div>`).join('');
+
+    // Weaknesses
+    const wkEl = document.getElementById('weaknesses-list');
+    wkEl.innerHTML = r.weaknesses.map(w => `
+      <div class="weakness-item">
+        <span class="feedback-dot feedback-dot-red"></span>
+        <span class="feedback-text">${w}</span>
+      </div>`).join('');
+
+    // Suggestions
+    const sugEl = document.getElementById('suggestions-list');
+    sugEl.innerHTML = r.suggestions.map((s, i) => `
+      <div class="gap-item">
+        <span style="font-size:18px;width:28px">${['📌','📚','🎤','🏗️','🌐'][i]}</span>
+        <span style="font-size:14px;line-height:1.6">${s}</span>
+      </div>`).join('');
+
+    // Radar chart (skill breakdown)
+    const radarEl = document.getElementById('radar-chart');
+    const metrics = [
+      { name: 'Technical Knowledge', score: r.technicalScore },
+      { name: 'HR / Behavioral', score: r.hrScore },
+      { name: 'Communication', score: r.communicationScore },
+      { name: 'Confidence', score: r.confidenceScore },
+      { name: 'Aptitude', score: r.aptitudeScore || App.randomBetween(55,85) },
+      { name: 'Problem Solving', score: App.randomBetween(60, 90) },
+    ];
+    radarEl.innerHTML = metrics.map(m => `
+      <div class="radar-item">
+        <div class="radar-name">
+          <span>${m.name}</span>
+          <span class="radar-score" style="color:${m.score>=80?'var(--emerald)':m.score>=60?'var(--amber)':'var(--rose)'}">${m.score}%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${m.score}%;background:${m.score>=80?'var(--grad-success)':m.score>=60?'linear-gradient(135deg,#f59e0b,#f97316)':'var(--grad-danger)'}"></div>
+        </div>
+      </div>`).join('');
+
+    // Animate score ring
+    animateScore(r.overallScore);
+  }
+
+  function animateScore(target) {
+    const el = document.getElementById('report-overall-score');
+    if (!el) return;
+    let current = 0;
+    const step = target / 60;
+    const interval = setInterval(() => {
+      current = Math.min(current + step, target);
+      el.textContent = Math.round(current);
+      if (current >= target) clearInterval(interval);
+    }, 16);
+  }
+
+  function getGrade(score) {
+    if (score >= 90) return 'A+';
+    if (score >= 80) return 'A';
+    if (score >= 70) return 'B+';
+    if (score >= 60) return 'B';
+    if (score >= 50) return 'C';
+    return 'D';
+  }
+
+  function downloadReport() {
+    const r = App.state.reportData;
+    if (!r) return;
+    const content = `
+AI INTERVIEW ASSESSMENT REPORT
+================================
+Candidate: ${r.candidateName}
+Role Applied: ${r.role}
+Interview Date: ${App.formatDate(r.date)}
+Duration: ${r.duration} minutes
+
+OVERALL SCORE: ${r.overallScore}/100 (Grade: ${getGrade(r.overallScore)})
+
+ROUND-WISE SCORES
+-----------------
+Technical Interview: ${r.technicalScore}/100
+HR / Behavioral: ${r.hrScore}/100
+Communication Skills: ${r.communicationScore}/100
+Confidence Level: ${r.confidenceScore}/100
+
+STRENGTHS
+---------
+${r.strengths.map((s,i) => `${i+1}. ${s}`).join('\n')}
+
+AREAS FOR IMPROVEMENT
+---------------------
+${r.weaknesses.map((w,i) => `${i+1}. ${w}`).join('\n')}
+
+ACTIONABLE SUGGESTIONS
+----------------------
+${r.suggestions.map((s,i) => `${i+1}. ${s}`).join('\n')}
+
+---
+Generated by AI Interview Prep System
+    `.trim();
+
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `interview_report_${r.role.replace(/\s/g,'_')}_${Date.now()}.txt`;
+    a.click(); URL.revokeObjectURL(url);
+    App.toast('Report downloaded!', 'success');
+  }
+
+  function retakeInterview() {
+    if (confirm('Start a new interview for the same role?')) {
+      App.navigate('interview');
+    }
+  }
+
+  return { render, downloadReport, retakeInterview };
+})();
+
+
+// ============================================================
+// dashboard.js — User Dashboard & Analytics
+// ============================================================
+
+const DashboardPage = (() => {
+  function render() {
+    const sessions = App.state.user.sessions || [];
+
+    // Always prefer name from the currently uploaded resume
+    const name = App.state.parsedData?.name || App.state.user.name || '';
+    const firstName = name ? name.split(' ')[0] : null;
+
+    // Show upload prompt if no resume has been parsed this session
+    if (!firstName) {
+      document.getElementById('dash-username').textContent = 'there';
+      const histEl = document.getElementById('session-history');
+      histEl.innerHTML = `
+        <div style="text-align:center;padding:40px;color:var(--text-muted)">
+          <div style="font-size:48px;margin-bottom:12px">📄</div>
+          <p style="margin-bottom:16px">Upload your resume to personalize the dashboard.</p>
+          <button class="btn btn-primary" onclick="App.navigate('upload')">Upload Resume</button>
+        </div>`;
+    } else {
+      document.getElementById('dash-username').textContent = firstName;
+    }
+    // Stats
+    document.getElementById('dash-total-sessions').textContent = sessions.length;
+    const avgScore = sessions.length
+      ? Math.round(sessions.reduce((s, r) => s + r.overallScore, 0) / sessions.length)
+      : 0;
+    document.getElementById('dash-avg-score').textContent = avgScore ? avgScore + '%' : '--';
+    const bestScore = sessions.length ? Math.max(...sessions.map(r => r.overallScore)) : 0;
+    document.getElementById('dash-best-score').textContent = bestScore ? bestScore + '%' : '--';
+    document.getElementById('dash-roles-tried').textContent = new Set(sessions.map(r => r.roleId)).size;
+
+    // History list — only overwrite if a resume is loaded (firstName set above)
+    if (firstName) {
+      const histEl = document.getElementById('session-history');
+      if (sessions.length === 0) {
+        histEl.innerHTML = `<div style="text-align:center;padding:40px;color:var(--text-muted)">
+          <div style="font-size:48px;margin-bottom:12px">📋</div>
+          <p>No interviews yet. Start your first one!</p>
+        </div>`;
+      } else {
+      histEl.innerHTML = sessions.slice(0, 8).map(s => {
+        const role = Data.roles[s.roleId];
+        const icon = role ? role.icon : '🎯';
+        const gradient = role ? role.gradient : 'var(--grad-primary)';
+        const scoreColor = s.overallScore >= 80 ? 'var(--emerald)' : s.overallScore >= 60 ? 'var(--amber)' : 'var(--rose)';
+        return `
+          <div class="history-item" onclick="DashboardPage.viewReport('${s.id}')">
+            <div class="history-role" style="background:${gradient}20;border:1px solid ${gradient}40">${icon}</div>
+            <div class="history-info">
+              <div class="history-name">${s.role}</div>
+              <div class="history-date">📅 ${App.formatDate(s.date)} &nbsp;·&nbsp; ⏱ ${s.duration || 0} min</div>
+            </div>
+            <div class="history-score" style="color:${scoreColor}">${s.overallScore}%</div>
+          </div>`;
+      }).join('');
+      }
+    }
+
+    // Recommended resources
+    renderResources();
+
+    // Role progress
+    renderRoleProgress(sessions);
+  }
+
+  function renderResources() {
+    const resources = [
+      { icon: '💡', name: 'SQL for Data Analysts', type: 'Video Course', url: 'https://www.kaggle.com/learn/intro-to-sql' },
+      { icon: '⚛️', name: 'React Complete Guide', type: 'Documentation', url: 'https://react.dev/learn' },
+      { icon: '🏗️', name: 'System Design Primer', type: 'GitHub Resource', url: 'https://github.com/donnemartin/system-design-primer' },
+      { icon: '🧮', name: 'LeetCode Top 150', type: 'Practice Problems', url: 'https://leetcode.com/studyplan/top-interview-150/' },
+      { icon: '📊', name: 'Data Analytics Portfolio', type: 'Project Ideas', url: 'https://www.kaggle.com/datasets' },
+      { icon: '🎤', name: 'STAR Method Guide', type: 'Interview Tips', url: 'https://www.indeed.com/career-advice/interviewing/how-to-use-the-star-interview-response-technique' },
+    ];
+
+    const el = document.getElementById('resource-list');
+    el.innerHTML = resources.map(r => `
+      <div class="resource-item" onclick="window.open('${r.url}','_blank')">
+        <div class="resource-icon">${r.icon}</div>
+        <div class="resource-info">
+          <div class="resource-name">${r.name}</div>
+          <div class="resource-type">${r.type}</div>
+        </div>
+        <span class="resource-arr">→</span>
+      </div>`).join('');
+  }
+
+  function renderRoleProgress(sessions) {
+    const el = document.getElementById('role-progress-list');
+    const roles = Object.values(Data.roles);
+
+    el.innerHTML = roles.map(role => {
+      const roleSessions = sessions.filter(s => s.roleId === role.id);
+      const avg = roleSessions.length
+        ? Math.round(roleSessions.reduce((s, r) => s + r.overallScore, 0) / roleSessions.length)
+        : 0;
+      const attempts = roleSessions.length;
+      return `
+        <div style="margin-bottom:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:20px">${role.icon}</span>
+              <div>
+                <div style="font-size:14px;font-weight:600">${role.title}</div>
+                <div style="font-size:11px;color:var(--text-muted)">${attempts} attempt${attempts!==1?'s':''}</div>
+              </div>
+            </div>
+            <span style="font-weight:700;color:${avg>=80?'var(--emerald)':avg>=60?'var(--amber)':'var(--text-muted)'}">${avg ? avg+'%' : 'Not attempted'}</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width:${avg}%;background:${role.gradient}"></div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function viewReport(id) {
+    const session = (App.state.user.sessions || []).find(s => String(s.id) === String(id));
+    if (session) {
+      App.state.reportData = session;
+      App.navigate('report');
+    }
+  }
+
+  function startNew() {
+    App.navigate('upload');
+  }
+
+  return { render, viewReport, startNew };
+})();
